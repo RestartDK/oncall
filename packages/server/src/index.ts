@@ -150,68 +150,10 @@ const route = app
 	 */
 	.get("/signed-url", async (c) => {
 		try {
-			fetch(
-				"http://127.0.0.1:7245/ingest/f0605e8a-dbe2-42bd-9d1d-9c2fc6e6c45d",
-				{
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						sessionId: "debug-session",
-						runId: "run1",
-						hypothesisId: "A",
-						location: "server/src/index.ts:/signed-url",
-						message: "Signed URL route hit",
-						data: {},
-						timestamp: Date.now(),
-					}),
-				}
-			).catch(() => {});
-			// #endregion
 			const signedUrl = await getSignedUrl();
-			// #region agent log
-			fetch(
-				"http://127.0.0.1:7245/ingest/f0605e8a-dbe2-42bd-9d1d-9c2fc6e6c45d",
-				{
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						sessionId: "debug-session",
-						runId: "run1",
-						hypothesisId: "A",
-						location: "server/src/index.ts:/signed-url",
-						message: "Signed URL generated",
-						data: {
-							urlLength: signedUrl.length,
-							urlPreview: signedUrl.substring(0, 32) + "...",
-						},
-						timestamp: Date.now(),
-					}),
-				}
-			).catch(() => {});
-			// #endregion
 			return c.json({ signedUrl });
 		} catch (error) {
 			console.error("Failed to get signed URL:", error);
-			// #region agent log
-			fetch(
-				"http://127.0.0.1:7245/ingest/f0605e8a-dbe2-42bd-9d1d-9c2fc6e6c45d",
-				{
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						sessionId: "debug-session",
-						runId: "run1",
-						hypothesisId: "A",
-						location: "server/src/index.ts:/signed-url",
-						message: "Signed URL route error",
-						data: {
-							error: error instanceof Error ? error.message : String(error),
-						},
-						timestamp: Date.now(),
-					}),
-				}
-			).catch(() => {});
-			// #endregion
 			return c.json(
 				{
 					error:
