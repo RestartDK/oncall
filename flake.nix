@@ -22,30 +22,31 @@
         ./packages/server/package.json
       ];
 
-      # Only the frozen dependency install needs network access. Keep the
-      # workspace layout so Bun's relative package links still resolve.
+      # Hash only the locked registry payloads. Bun's cache index contains
+      # absolute symlinks, and its installed workspace is a linker product.
       lockId = builtins.substring 0 12 (builtins.hashFile "sha256" ./bun.lock);
       dependencies =
-        pkgs.runCommand "oncall-dependencies-${lockId}"
+        pkgs.runCommand "oncall-registry-${lockId}"
           {
             nativeBuildInputs = [ pkgs.bun ];
             SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
             outputHashMode = "recursive";
             outputHashAlgo = "sha256";
-            outputHash = "sha256-Vr9JkEFPLRNg/cCdXZSFi2D2LC/a4wRxUkKepOURnOc=";
+            outputHash = "sha256-T3CxmkfpJAq9lK6A8NBk6BPB8OxAuVRprHWlQTL7Mhg=";
           }
           ''
             export HOME="$TMPDIR"
             cp -R ${source manifests} workspace
             chmod -R u+w workspace
             cd workspace
-            bun install --frozen-lockfile --ignore-scripts
-            mkdir -p "$out"
-            for modules in node_modules packages/*/node_modules; do
-              if [ -d "$modules" ]; then
-                mkdir -p "$out/$(dirname "$modules")"
-                mv "$modules" "$out/$modules"
-              fi
+            bun install --frozen-lockfile --ignore-scripts --backend=copyfile \
+              --cache-dir="$TMPDIR/cache"
+            cd "$TMPDIR/cache"
+            shopt -s nullglob
+            for manifest in */package.json @*/*/package.json; do
+              pkg=''${manifest%/package.json}
+              mkdir -p "$out/$(dirname "$pkg")"
+              mv "$pkg" "$out/$pkg"
             done
           '';
 
@@ -54,15 +55,18 @@
         (fileset.fileFilter (file: file.hasExt "ts") ./packages/server/src)
       ];
       workspace = paths: ''
-        export HOME="$TMPDIR" NODE_ENV=production
+        export HOME="$TMPDIR"
         cp -R ${source (manifests ++ serverSources ++ paths)} workspace
         chmod -R u+w workspace
-        cp -R ${dependencies}/. workspace/
         cd workspace
+        bun install --offline --frozen-lockfile --ignore-scripts --backend=copyfile \
+          --cache-dir=${dependencies}
+        export NODE_ENV=production
       '';
     in
     {
       formatter.x86_64-linux = pkgs.nixfmt-tree;
+      checks.x86_64-linux.dependencies = dependencies;
 
       packages.x86_64-linux = {
         client =
